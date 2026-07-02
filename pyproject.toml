@@ -1,0 +1,12 @@
+[project]
+name = "fraud-detection-agent"
+version = "0.1.0"
+description = "AI Agent for analyzing transactions for fraudulent activity"
+dependencies = [
+    "scikit-learn>=1.3.0",
+    "pandas>=2.0.0",
+    "joblib>=1.3.0"
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
