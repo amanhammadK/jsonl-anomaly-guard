@@ -1,0 +1,22 @@
+{
+  "name": "fraud-detection-agent",
+  "version": "0.1.0",
+  "description": "Fraud Detection Agent MCP Server",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "lint": "eslint src/ index.js",
+    "format": "prettier --write \"src/**/*.js\" \"*.js\""
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "latest",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.6.0",
+    "jest": "^30.4.2",
+    "prettier": "^3.9.4"
+  }
+}
