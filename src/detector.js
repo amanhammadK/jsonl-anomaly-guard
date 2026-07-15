@@ -1,41 +1,95 @@
-/**
- * Analyzes a transaction for fraud risk
- * @param {Object} args Arguments
- * @returns {Object} Result
- */
-export function detectFraud({ transactionAmount, currency, merchantCountry, userCountry }) {
-    let riskScore = 0;
-    const flags = [];
+import { getLLMClient, getModel } from "./llm.js";
 
-    if (merchantCountry !== userCountry) {
-        riskScore += 40;
-        flags.push("Cross-border transaction");
-    }
+const SYSTEM_PROMPT = `You are a fraud detection AI. Analyze the transaction data and determine fraud risk.
 
-    if (transactionAmount > 10000) {
-        riskScore += 30;
-        flags.push("High transaction amount");
-    }
+Analyze these risk factors:
+1. Amount anomalies — unusually high amounts compared to normal
+2. Location mismatches — customer and merchant in different countries
+3. High-risk merchant categories (crypto, gambling, wire transfers, offshore financial services)
+4. Velocity — high number of transactions in short period
+5. New account activity
+6. Amount-to-average ratio — unusually large compared to historical average
 
-    // Mock high-risk countries logic
-    const highRiskCountries = ["XX", "YY"];
-    if (highRiskCountries.includes(merchantCountry)) {
-        riskScore += 50;
-        flags.push("Merchant in high-risk country");
-    }
+Return a JSON object with EXACTLY these fields:
+{
+  "riskScore": <integer 0-100>,
+  "recommendedAction": "ALLOW" | "REVIEW" | "BLOCK",
+  "riskFactors": ["<factor1>", "<factor2>", ...],
+  "confidence": <number 0.0-1.0>,
+  "reasoning": "<brief explanation of the decision>",
+  "flags": ["<flag1>", ...]
+}
 
-    // Cap the risk score at 100
-    riskScore = Math.min(riskScore, 100);
+Risk categories:
+- 0-30: ALLOW (low risk)
+- 31-65: REVIEW (suspicious, needs manual review)
+- 66-100: BLOCK (high probability of fraud)`;
 
-    let decision = "Approved";
-    if (riskScore >= 80) decision = "Declined";
-    else if (riskScore >= 50) decision = "Manual Review Required";
+function buildTransactionContext(args) {
+    const lines = [
+        `Transaction ${args.transactionId}:`,
+        `  Amount: ${args.amount} ${args.currency}`,
+        `  Merchant: ${args.merchantName || args.merchantCategory} (${args.merchantLocation})`,
+        `  Customer Location: ${args.customerLocation}`,
+        `  Merchant Category: ${args.merchantCategory}`
+    ];
+    if (args.timestamp) lines.push(`  Timestamp: ${args.timestamp}`);
+    if (args.ipAddress) lines.push(`  IP Address: ${args.ipAddress}`);
+    if (args.previousTransactions !== undefined) lines.push(`  Previous Transactions (24h): ${args.previousTransactions}`);
+    if (args.averageAmount) lines.push(`  Customer Average Amount: ${args.averageAmount} ${args.currency}`);
+    if (args.isNewCustomer !== undefined) lines.push(`  New Customer: ${args.isNewCustomer}`);
+    if (args.deviceFingerprint) lines.push(`  Device Fingerprint: ${args.deviceFingerprint}`);
+    if (args.merchantId) lines.push(`  Merchant ID: ${args.merchantId}`);
+    if (args.customerId) lines.push(`  Customer ID: ${args.customerId}`);
+    return lines.join("\n");
+}
+
+export async function detectFraud(args) {
+    const client = getLLMClient();
+    const modelName = getModel();
+
+    const transactionContext = buildTransactionContext(args);
+
+    const response = await client.chat.completions.create({
+        model: modelName,
+        messages: [
+            { role: "system", content: SYSTEM_PROMPT },
+            { role: "user", content: `Analyze this transaction for fraud risk:\n\n${transactionContext}` }
+        ],
+        response_format: { type: "json_object" },
+        temperature: 0.1,
+        max_tokens: 1000
+    });
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) throw new Error("LLM returned empty response");
+
+    const result = JSON.parse(content);
 
     return {
-        transactionAmount,
-        currency,
-        riskScore,
-        decision,
-        flags
+        transactionId: args.transactionId,
+        riskScore: result.riskScore,
+        recommendedAction: result.recommendedAction,
+        riskFactors: result.riskFactors || [],
+        confidence: result.confidence || 0.5,
+        reasoning: result.reasoning || "",
+        flags: result.flags || [],
+        analyzedAt: new Date().toISOString()
+    };
+}
+
+export async function batchDetectFraud(args) {
+    const results = [];
+    for (const tx of args.transactions) {
+        const result = await detectFraud(tx);
+        results.push(result);
+    }
+    return {
+        batchId: args.batchId || `batch_${Date.now()}`,
+        totalTransactions: results.length,
+        blocked: results.filter(r => r.recommendedAction === "BLOCK").length,
+        review: results.filter(r => r.recommendedAction === "REVIEW").length,
+        allowed: results.filter(r => r.recommendedAction === "ALLOW").length,
+        results
     };
 }

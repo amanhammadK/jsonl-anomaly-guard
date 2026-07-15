@@ -1,114 +1,97 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { detectFraudSchema } from "./schemas.js";
+import { detectFraudSchema, batchDetectFraudSchema } from "./schemas.js";
+import { detectFraud, batchDetectFraud } from "./detector.js";
 
-export class FraudDetectionServer {
-    constructor() {
-        this.server = new Server(
-            {
-                name: "fraud-detection-agent",
-                version: "1.0.0"
+export const SERVER_NAME = "fraud-detection-agent";
+export const SERVER_VERSION = "2.0.0";
+
+export const TOOL_DEFINITIONS = [
+    {
+        name: "detect_fraud",
+        description: "Analyze a single transaction for fraud risk using AI — returns risk score (0-100), recommended action (ALLOW/REVIEW/BLOCK), risk factors, confidence, and reasoning.",
+        inputSchema: {
+            type: "object",
+            properties: {
+                transactionId: { type: "string", description: "Unique transaction ID" },
+                amount: { type: "number", description: "Transaction amount" },
+                currency: { type: "string", description: "Currency code (e.g. USD, EUR)" },
+                merchantCategory: { type: "string", description: "Merchant category (e.g. retail, crypto, gambling)" },
+                merchantName: { type: "string", description: "Merchant name" },
+                customerLocation: { type: "string", description: "Customer country" },
+                merchantLocation: { type: "string", description: "Merchant country" },
+                timestamp: { type: "string", description: "Transaction timestamp (ISO 8601)" },
+                ipAddress: { type: "string", description: "Customer IP address" },
+                previousTransactions: { type: "number", description: "Transactions by customer in last 24h" },
+                averageAmount: { type: "number", description: "Customer's average transaction amount" },
+                isNewCustomer: { type: "boolean", description: "Account less than 30 days old" }
             },
-            {
-                capabilities: {
-                    tools: {}
-                }
+            required: ["transactionId", "amount", "currency", "merchantCategory", "customerLocation", "merchantLocation"]
+        }
+    },
+    {
+        name: "detect_fraud_batch",
+        description: "Analyze multiple transactions for fraud risk in batch. Returns summary statistics plus per-transaction analysis.",
+        inputSchema: {
+            type: "object",
+            properties: {
+                transactions: {
+                    type: "array",
+                    items: { type: "object" },
+                    description: "Array of transaction objects (same structure as detect_fraud)"
+                },
+                batchId: { type: "string", description: "Optional batch identifier" }
+            },
+            required: ["transactions"]
+        }
+    }
+];
+
+export function createServer() {
+    return new Server(
+        { name: SERVER_NAME, version: SERVER_VERSION },
+        { capabilities: { tools: {} } }
+    );
+}
+
+export async function handleToolCall(name, args) {
+    if (name === "detect_fraud") {
+        const parsed = detectFraudSchema.parse(args);
+        return await detectFraud(parsed);
+    }
+
+    if (name === "detect_fraud_batch") {
+        const parsed = batchDetectFraudSchema.parse(args);
+        return await batchDetectFraud(parsed);
+    }
+
+    throw new Error(`Unknown tool: ${name}`);
+}
+
+export function setupServer() {
+    const server = createServer();
+
+    server.setRequestHandler(ListToolsRequestSchema, async () => ({
+        tools: TOOL_DEFINITIONS
+    }));
+
+    server.setRequestHandler(CallToolRequestSchema, async (request) => {
+        try {
+            const { name, arguments: args } = request.params;
+            const result = await handleToolCall(name, args);
+            return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+        } catch (error) {
+            if (error.name === "ZodError") {
+                throw new Error(`Validation Error: ${error.message}`, { cause: error });
             }
-        );
+            throw error;
+        }
+    });
 
-        this.setupHandlers();
-    }
+    return server;
+}
 
-    setupHandlers() {
-        this.server.setRequestHandler(ListToolsRequestSchema, async () => {
-            return {
-                tools: [
-                    {
-                        name: "detect_fraud",
-                        description: "Simulate evaluating a transaction for fraud risk.",
-                        inputSchema: {
-                            type: "object",
-                            properties: {
-                                transactionId: { type: "string" },
-                                amount: { type: "number" },
-                                currency: { type: "string" },
-                                merchantCategory: { type: "string" },
-                                customerLocation: { type: "string" },
-                                merchantLocation: { type: "string" }
-                            },
-                            required: [
-                                "transactionId",
-                                "amount",
-                                "merchantCategory",
-                                "customerLocation",
-                                "merchantLocation"
-                            ]
-                        }
-                    }
-                ]
-            };
-        });
-
-        this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
-            try {
-                if (request.params.name === "detect_fraud") {
-                    const args = detectFraudSchema.parse(request.params.arguments);
-
-                    let riskScore = 10; // Base score
-                    const riskFactors = [];
-
-                    // Rule: Large amount
-                    if (args.amount > 10000) {
-                        riskScore += 40;
-                        riskFactors.push("High transaction amount");
-                    }
-
-                    // Rule: Location mismatch
-                    if (
-                        args.customerLocation.toLowerCase() !== args.merchantLocation.toLowerCase()
-                    ) {
-                        riskScore += 30;
-                        riskFactors.push("Customer and merchant location mismatch");
-                    }
-
-                    // Rule: High risk category
-                    const highRiskCats = ["crypto", "gambling", "wire transfer"];
-                    if (
-                        highRiskCats.some((cat) =>
-                            args.merchantCategory.toLowerCase().includes(cat)
-                        )
-                    ) {
-                        riskScore += 25;
-                        riskFactors.push("High-risk merchant category");
-                    }
-
-                    riskScore = Math.min(100, riskScore);
-
-                    const action = riskScore > 75 ? "BLOCK" : riskScore > 40 ? "REVIEW" : "ALLOW";
-
-                    const mockData = {
-                        transactionId: args.transactionId,
-                        riskScore,
-                        recommendedAction: action,
-                        riskFactors
-                    };
-
-                    return {
-                        content: [{ type: "text", text: JSON.stringify(mockData, null, 2) }]
-                    };
-                }
-
-                throw new Error(`Unknown tool: ${request.params.name}`);
-            } catch (error) {
-                if (error.name === "ZodError") {
-                    throw new Error(`Validation Error: ${error.message}`, { cause: error });
-                }
-                throw error;
-            }
-        });
-    }
-
-    getServer() {
-        return this.server;
-    }
+export async function testToolCall(name, args) {
+    const result = await handleToolCall(name, args);
+    return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
 }

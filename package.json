@@ -1,7 +1,7 @@
 {
     "name": "fraud-detection-agent",
-    "version": "0.1.0",
-    "description": "Fraud Detection Agent MCP Server",
+    "version": "2.0.0",
+    "description": "LLM-powered Fraud Detection Agent MCP Server — analyzes transactions for fraud risk using AI",
     "main": "index.js",
     "type": "module",
     "scripts": {
@@ -11,6 +11,7 @@
     },
     "dependencies": {
         "@modelcontextprotocol/sdk": "latest",
+        "openai": "^4.90.0",
         "zod": "^3.23.8"
     },
     "devDependencies": {

@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://nxm.io/schemas/manifest-v1.json
+name: fraud-detection-agent
+version: 2.0.0
+type: mcp-server
+description: >-
+  LLM-powered fraud detection MCP server. Analyzes single or batch transactions for fraud risk.
+  Returns risk score (0-100), recommended action (ALLOW/REVIEW/BLOCK), risk factors, confidence,
+  and reasoning. Supports LiteLLM proxy for any LLM backend.
+author: Aman Hammad
+license: MIT
+tags:
+  - mcp
+  - fraud-detection
+  - llm
+  - ai
+  - transactions
+  - risk-analysis
+runtime:
+  type: node
+  entrypoint: index.js
+  env:
+    - OPENAI_API_KEY
+    - LITELLM_BASE_URL
+    - LITELLM_API_KEY
+    - LLM_MODEL
+capabilities:
+  tools:
+    - detect_fraud
+    - detect_fraud_batch
+repository:
+  type: github
+  url: https://github.com/amanhammadK/fraud-detection-agent
