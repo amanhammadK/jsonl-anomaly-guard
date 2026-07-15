@@ -1,32 +1,45 @@
-# yaml-language-server: $schema=https://nxm.io/schemas/manifest-v1.json
-name: fraud-detection-agent
-version: 2.0.0
-type: mcp-server
-description: >-
-  LLM-powered fraud detection MCP server. Analyzes single or batch transactions for fraud risk.
-  Returns risk score (0-100), recommended action (ALLOW/REVIEW/BLOCK), risk factors, confidence,
-  and reasoning. Supports LiteLLM proxy for any LLM backend.
-author: Aman Hammad
-license: MIT
-tags:
-  - mcp
-  - fraud-detection
-  - llm
-  - ai
-  - transactions
-  - risk-analysis
+schema_version: "3.0"
+id: "nxm.mcp.fraud-detection"
+name: "Fraud Detection Agent"
+version: "2.0.0"
+type: "mcp"
+description: "AI-powered transaction fraud detection MCP server. Analyzes single or batch transactions across 10+ risk dimensions (amount anomalies, location mismatches, merchant category risk, velocity, new account activity). Returns risk score (0-100), recommended action (ALLOW/REVIEW/BLOCK), risk factors, confidence scoring, and flags. Supports LiteLLM proxy for any LLM backend."
+
+marketplace:
+  enabled: true
+  pricing:
+    currency: "USDC"
+    amount: 49.00
+    model: "one-time"
+  tags:
+    - "fraud-detection"
+    - "fintech"
+    - "ai-agent"
+    - "mcp"
+    - "risk-analysis"
+  min_reputation_tier: 1
+
 runtime:
-  type: node
-  entrypoint: index.js
-  env:
-    - OPENAI_API_KEY
-    - LITELLM_BASE_URL
-    - LITELLM_API_KEY
-    - LLM_MODEL
-capabilities:
-  tools:
-    - detect_fraud
-    - detect_fraud_batch
-repository:
-  type: github
-  url: https://github.com/amanhammadK/fraud-detection-agent
+  language: "node"
+  version: ">=20"
+  entrypoint: "node index.js"
+  port: 3100
+  docker:
+    file: "./Dockerfile"
+  resources:
+    cpu: "500m"
+    memory: "256Mi"
+
+dependencies:
+  sdk:
+    name: "@nxm/sdk"
+    version: "^1.0.0"
+  external_apis:
+    - name: "openai-compatible"
+      optional: false
+
+security:
+  vault_policies:
+    - "nxm-agent-base"
+  entitlements:
+    - "network:outbound"
