@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "fraud-detection-agent.fullname" . }}
+  labels:
+    {{- include "fraud-detection-agent.labels" . | nindent 4 }}
+data:
+  {{- range ,  := .Values.configMap.data }}
+  {{  }}: {{  | quote }}
+  {{- end }}
