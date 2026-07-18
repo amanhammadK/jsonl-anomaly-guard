@@ -3,3 +3,5 @@ node_modules/
 coverage/
 dist/
 build/
+__pycache__/
+*.py[cod]
