@@ -1,22 +1,19 @@
 schema_version: "3.0"
-id: "nxm.mcp.fraud-detection"
+id: "nxm.agent.fraud-detection-agent"
 name: "Fraud Detection Agent"
 version: "2.0.0"
-type: "mcp"
-description: "AI-powered transaction fraud detection MCP server. Analyzes single or batch transactions across 10+ risk dimensions (amount anomalies, location mismatches, merchant category risk, velocity, new account activity). Returns risk score (0-100), recommended action (ALLOW/REVIEW/BLOCK), risk factors, confidence scoring, and flags. Supports LiteLLM proxy for any LLM backend."
+type: "agent"
+description: "Production-ready agent for the NxM Marketplace."
 
 marketplace:
   enabled: true
   pricing:
     currency: "USDC"
-    amount: 49.00
+    amount: 59.00
     model: "one-time"
   tags:
-    - "fraud-detection"
-    - "fintech"
-    - "ai-agent"
-    - "mcp"
-    - "risk-analysis"
+    - "agent"
+    - "nxm"
   min_reputation_tier: 1
 
 runtime:
@@ -26,17 +23,12 @@ runtime:
   port: 3100
   docker:
     file: "./Dockerfile"
-  resources:
-    cpu: "500m"
-    memory: "256Mi"
 
 dependencies:
   sdk:
     name: "@nxm/sdk"
     version: "^1.0.0"
-  external_apis:
-    - name: "openai-compatible"
-      optional: false
+  external_apis: []
 
 security:
   vault_policies:
